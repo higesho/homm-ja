@@ -207,7 +207,11 @@ static void __fastcall DrawLine(void *f, void *edx, const uint8_t *t, int len, v
         if (t[i] == '}') { hl = 0; n = 1; continue; }
         w = cwidth(f, t + i, &n);
         if (x + w > cx + cw) break;
-        if (n == 2) draw_jp(f, t + i, pcx, x, y, color + hl); else draw_sb(f, t[i], pcx, x, y, color + hl);
+        if (n != 2) draw_sb(f, t[i], pcx, x, y, color + hl);
+        /* SoD 3.2 の exe では、日本語の字もゲーム（HD Mod）の DrawChar に描かせる。
+           HD Mod の 32 ビット色のモードでは色の表の持ち方が変わるので、自前で色を引くと色が化ける */
+        else if (o_drawchar) jp_via_slot(f, t + i, pcx, x, y, color + hl);
+        else draw_jp(f, t + i, pcx, x, y, color + hl);
         if (cursor == idx) draw_sb(f, '_', pcx, x, y, color);
         x += w;
     }
