@@ -25,6 +25,7 @@
 本編「継承戦争」と拡張「忠誠の代償」のキャンペーンのシナリオの説明、付属のシナリオの名前・説明・看板・出来事・噂の文章まで日本語にしています。
 ファイルをひとつゲームの DOSBox のフォルダに置くだけで日本語になり、消せば英語に戻ります。</p>
 <p><a class="dl" href="https://github.com/higesho/homm-ja/releases/tag/homm2-v1.2">ダウンロード（GitHub）</a></p>
+<p>互換エンジンの fheroes2 で遊ぶ方には、<a href="#fheroes2">fheroes2 の日本語対応ビルド</a>を用意しています。</p>
 </section>
 
 <div class="text">
@@ -45,6 +46,58 @@
   <figure><img src="img/hero.png" alt="英雄の能力・技能・軍勢の画面" loading="lazy"><figcaption>英雄の画面</figcaption></figure>
   <figure><img src="img/kingdom.png" alt="王国概観の画面" loading="lazy"><figcaption>王国概観</figcaption></figure>
   <figure><img src="img/combat.png" alt="ゾンビとの戦闘に勝ち、戦果が出る画面" loading="lazy"><figcaption>戦闘</figcaption></figure>
+</div>
+
+<h2 id="fheroes2">fheroes2 で遊ぶ（日本語対応ビルド）</h2>
+<div class="text">
+<p><a href="https://github.com/ihhub/fheroes2">fheroes2</a> は、ヒーローズ・オブ・マイト・アンド・マジック2 のゲームエンジンを作り直した、オープンソースの互換エンジンです。
+高い解像度、改良された操作と AI、ゲーム内のマップエディタなどが使えます。
+上の日本語化パッチは DOS 版（DOSBox）用なので、fheroes2 では使えません。
+そこで、fheroes2 1.1.18 に日本語の表示と日本語訳を足した、非公式のビルドを用意しました。
+メニュー、設定、ヘルプ、名前と説明、冒険マップの出来事、戦闘の知らせ、マップエディタの表示に加えて、原作に付属のマップとキャンペーンの名前・説明・出来事の文章も日本語になります。</p>
+<p><a class="dl" href="https://github.com/higesho/homm-ja/releases/tag/fheroes2-v1.0">fheroes2 日本語対応ビルドのダウンロード（GitHub）</a></p>
+</div>
+<div class="shots">
+  <figure><img src="img/fh2_title.png" alt="fheroes2 のタイトル画面" loading="lazy"><figcaption>タイトル</figcaption></figure>
+  <figure><img src="img/fh2_select.png" alt="fheroes2 のシナリオ一覧で「アエコン平原」を選び、説明を読む画面" loading="lazy"><figcaption>シナリオの選択</figcaption></figure>
+  <figure><img src="img/fh2_event.png" alt="冒険マップで、シナリオの始まりの知らせが出る画面" loading="lazy"><figcaption>冒険マップの出来事</figcaption></figure>
+  <figure><img src="img/fh2_hero.png" alt="英雄の能力・技能・軍勢の画面" loading="lazy"><figcaption>英雄の画面</figcaption></figure>
+  <figure><img src="img/fh2_town.png" alt="町で城を建てるかどうかを決める画面" loading="lazy"><figcaption>町の建設</figcaption></figure>
+  <figure><img src="img/fh2_kingdom.png" alt="王国概観の画面" loading="lazy"><figcaption>王国概観</figcaption></figure>
+  <figure><img src="img/fh2_combat.png" alt="戦闘中に農民の部隊の情報を見る画面" loading="lazy"><figcaption>戦闘</figcaption></figure>
+</div>
+<div class="text">
+<h3>入れ方</h3>
+<ol>
+<li>ダウンロードした <code>fheroes2_JP.zip</code> を、好きな場所に展開します（fheroes2 の公式版とは別のフォルダにしてください）。</li>
+<li>原作のフォルダにある <code>ANIM</code>・<code>DATA</code>・<code>MAPS</code>・<code>MUSIC</code> の 4 つのフォルダを、展開したフォルダ（<code>fheroes2.exe</code> があるところ）にコピーします。
+  GOG 版では、<code>DATA</code>・<code>MAPS</code>・<code>MUSIC</code> はゲームのフォルダの直下、<code>ANIM</code> は <code>HEROES2</code> フォルダの中にあります（無いフォルダは飛ばしてかまいません）。
+  同梱の <code>extract_homm2_resources.bat</code> を実行すると、インストール済みの原作を探してコピーしてくれます。</li>
+<li><code>fheroes2.exe</code> を起動します。最初に言語を選ぶ画面が出るので「Japanese」を選びます。あとから変えるときは、設定（SETTINGS）の言語で選べます。</li>
+</ol>
+<p>外すときは、展開したフォルダを消します。設定とセーブは <code>%APPDATA%\fheroes2</code> にあります（公式版と共通です）。</p>
+
+<h3>fheroes2 で遊ぶときの注意</h3>
+<ul>
+<li>タイトル画面の看板（NEW GAME、LOAD GAME など）や、絵として描かれた文字は英語のままです。ムービーの音声も英語のままです。</li>
+<li>セーブの名前などの入力は英数字で行います（日本語は入力できません）。スフィンクスのなぞなぞは、問題文は日本語になりますが、答えは英語で入力します。</li>
+<li>fheroes2 に付属の新しいマップ（拡張子 <code>.fh2m</code>）の名前・説明・出来事は英語のままです。</li>
+<li>日本語のまま保存したセーブを別の言語で読み込むと、マップの名前や出来事の文章が化けて表示されます。</li>
+<li>土台は fheroes2 1.1.18 です。公式版が更新されても、このビルドは自動では更新されません。</li>
+<li>公式版の fheroes2 と同じ設定・セーブの場所を使います。公式版には日本語が無いので、日本語を選んだまま公式版を起動すると英語で表示されます。</li>
+<li>fheroes2 の開発チームとは関係のない、非公式のビルドです。不具合は fheroes2 の開発チームではなく、下の「ご意見・誤訳の報告」へお知らせください。</li>
+</ul>
+
+<h3>ライセンスとソース</h3>
+<ul>
+<li>fheroes2 は GNU General Public License version 2 のもとで配布されています。このビルドも同じライセンスです。</li>
+<li>変更したソースの一式（<code>fheroes2_JP_src.zip</code>）を、ダウンロードのページに一緒に置いています。zip の中の <code>source</code> フォルダにも、fheroes2 1.1.18 との差分と日本語訳の元ファイルが入っています。</li>
+</ul>
+
+<h3>fheroes2 日本語対応ビルドの更新履歴</h3>
+<ul>
+<li>v1.0：最初の公開（fheroes2 1.1.18）。</li>
+</ul>
 </div>
 
 <div class="text">
@@ -85,8 +138,9 @@
 <h2>クレジット</h2>
 <ul>
 <li>日本語の文字に、東雲フォント（パブリックドメイン）と美咲フォント（Copyright &copy; 2002-2021 Num Kadoma）を使っています。</li>
+<li>fheroes2 は fheroes2 Resurrection team による作品です（GNU General Public License version 2）。</li>
 <li>このパッチの使用は自己責任でお願いします。</li>
-<li>配布物には原作のプログラムやデータは入っていません。</li>
+<li>配布物には原作のプログラムやデータは入っていません（fheroes2 の日本語対応ビルドには、fheroes2 のプログラムと付属ファイルが入っています）。</li>
 </ul>
 </div>
 </main>
