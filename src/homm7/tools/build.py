@@ -4,6 +4,7 @@
 import os, sys, json, re, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from intfile import ROOT, LOC, AREAS, int_files, read_text, parse, is_text
+import keyfix
 
 STAGE = os.path.join(ROOT, 'work', 'stage')
 JPFONT = 'H7JP Sans'                       # our font (tools/make_fonts.py -> CookedPC/H7JP/H7JPFont.upk)
@@ -35,6 +36,21 @@ def gfxui():
     if m: out += ['', '[IME]', 'MoviePath=' + m.group(1)]
     return '\r\n'.join(out) + '\r\n'
 
+def section_lines(rows, extra):
+    """JPN file lines from [(section, 'key="value"')] in INT order: a header wherever the section changes;
+    keyfix additions go after the last run of their section"""
+    rows = list(rows)
+    for sec, kv in extra.items():
+        last = max([i for i, r in enumerate(rows) if r[0] == sec], default=len(rows) - 1)
+        rows[last + 1:last + 1] = [(sec, '%s="%s"' % x) for x in kv]
+    out = []; cur = None
+    for sec, line in rows:
+        if sec != cur:
+            if out: out.append('')
+            out.append(sec); cur = sec
+        out.append(line)
+    return out
+
 def build(tr):
     """Each JPN file holds only the section headers and the translated keys: anything missing is read
     from the INT file by the game, so no original English text is shipped."""
@@ -44,18 +60,17 @@ def build(tr):
     n_tr = n_all = n_files = 0
     for area, fn, path in int_files():
         text = read_text(path)
-        out = []; cur = None
+        rows = []; allsec = set()
         for i, sec, key, v, q, parts in parse(text):
+            allsec.add(sec)
             if not is_text(v): continue
             n_all += 1
             if sec in KEEP_ENGLISH: continue
-            ja = tr(v)
+            ja = keyfix.get(sec, parts[1].strip(), v, tr(v))
             if ja is None: continue
             n_tr += 1
-            if sec != cur:
-                if out: out.append('')
-                out.append(sec); cur = sec
-            out.append('%s="%s"' % (parts[1].strip(), ja))
+            rows.append((sec, '%s="%s"' % (parts[1].strip(), ja)))
+        out = section_lines(rows, keyfix.extra(os.path.splitext(fn)[0], allsec))
         if not out: continue
         d = os.path.join(STAGE, area, 'JPN'); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, os.path.splitext(fn)[0] + '.JPN'), 'wb').write(b'\xff\xfe' + ('\r\n'.join(out) + '\r\n').encode('utf-16le'))

@@ -71,18 +71,17 @@ def build():
     if os.path.exists(STAGE): shutil.rmtree(STAGE)
     n_tr = n_all = nf = 0
     for area, fn, path in ucp_files():
-        out = []; cur = None
+        rows = []; allsec = set()
         for i, sec, key, v, q, parts in parse(read_text(path)):
+            allsec.add(sec)
             if not is_text(v): continue
             n_all += 1
             if sec in B.KEEP_ENGLISH: continue
-            t = ja.get(v)
+            t = B.keyfix.get(sec, parts[1].strip(), v, ja.get(v))
             if t is None: continue
             n_tr += 1
-            if sec != cur:
-                if out: out.append('')
-                out.append(sec); cur = sec
-            out.append('%s="%s"' % (parts[1].strip(), t))
+            rows.append((sec, '%s="%s"' % (parts[1].strip(), t)))
+        out = B.section_lines(rows, B.keyfix.extra(os.path.splitext(fn)[0], allsec))
         if not out: continue
         d = os.path.join(STAGE, area, 'JPN'); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, os.path.splitext(fn)[0] + '.JPN'), 'wb').write(b'\xff\xfe' + ('\r\n'.join(out) + '\r\n').encode('utf-16le'))
