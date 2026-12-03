@@ -126,6 +126,7 @@ def h75_install(jpn=True):
     if jpn and os.path.exists(s): shutil.copytree(s, os.path.join(USERGAME, 'Localization'), dirs_exist_ok=True)
     # what the H7.5 installer does to the user ini: 9 army slots, file made read-only (undone by uninstall)
     ini = os.path.join(CFG, 'MMH7Game.ini')
+    os.chmod(ini, stat.S_IWRITE | stat.S_IREAD)     # read-only after an earlier h75 install
     t = open(ini, encoding='utf-8', errors='surrogateescape').read()
     t = re.sub(r'(?m)^cMaxArmySize=.*$', 'cMaxArmySize=9', t)
     open(ini, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(t)

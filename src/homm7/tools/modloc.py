@@ -70,6 +70,7 @@ def build():
     ja = json.load(open(os.path.join(ROOT, 'text', 'ja.json'), encoding='utf-8'))
     if os.path.exists(STAGE): shutil.rmtree(STAGE)
     n_tr = n_all = nf = 0
+    fill = missing_lines(ja, B)
     for area, fn, path in ucp_files():
         rows = []; allsec = set()
         for i, sec, key, v, q, parts in parse(read_text(path)):
@@ -81,12 +82,56 @@ def build():
             if t is None: continue
             n_tr += 1
             rows.append((sec, '%s="%s"' % (parts[1].strip(), t)))
-        out = B.section_lines(rows, B.keyfix.extra(os.path.splitext(fn)[0], allsec))
+        extra = B.keyfix.extra(os.path.splitext(fn)[0], allsec)
+        if area == 'Content':
+            for sec, kv in fill.pop(os.path.splitext(fn)[0].lower(), {}).items():
+                done = {k for k, _ in extra.get(sec, [])}
+                extra.setdefault(sec, []).extend(x for x in kv if x[0] not in done)
+        out = B.section_lines(rows, extra)
         if not out: continue
-        d = os.path.join(STAGE, area, 'JPN'); os.makedirs(d, exist_ok=True)
-        open(os.path.join(d, os.path.splitext(fn)[0] + '.JPN'), 'wb').write(b'\xff\xfe' + ('\r\n'.join(out) + '\r\n').encode('utf-16le'))
+        write_jpn(area, os.path.splitext(fn)[0], out)
         nf += 1
-    print(MOD, 'lines translated %d / %d in %d files' % (n_tr, n_all, nf))
+    # packages of the mod that have no INT file in the mod: JPN files of their own. A JPN file here hides the
+    # game folder's file of the same name entirely (no per-key fallback), so a plain-game file is carried whole.
+    n_new = 0
+    for fn, secs in sorted(fill.items()):
+        rows = []
+        base = os.path.join(B.STAGE, 'Content', 'JPN', secs.name + '.JPN')
+        if os.path.exists(base):
+            sec = None
+            for line in read_text(base).splitlines():
+                if line.startswith('['): sec = line
+                elif line.strip() and sec: rows.append((sec, line))
+        out = B.section_lines(rows, secs)
+        write_jpn('Content', secs.name, out)
+        nf += 1; n_new += 1
+    print(MOD, 'lines translated %d / %d in %d files (%d new files for packages without INT)' % (n_tr, n_all, nf, n_new))
+
+def write_jpn(area, name, lines):
+    d = os.path.join(STAGE, area, 'JPN'); os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, name + '.JPN'), 'wb').write(b'\xff\xfe' + ('\r\n'.join(lines) + '\r\n').encode('utf-16le'))
+
+class _Secs(dict):
+    name = ''
+
+def missing_lines(ja, B):
+    """text/h75_missing.json (tools/h75_missing.py): strings in the mod's packages that no INT file localizes.
+    -> {file lower: {section: [(key, ja)]}} for those with a translation of the same English text"""
+    p = os.path.join(ROOT, 'text', MOD + '_missing.json')
+    if not os.path.exists(p): return {}
+    out = {}
+    for r in json.load(open(p, encoding='utf-8')):
+        if r['sec'].startswith('[Default__') or r['key'] in MISSING_SKIP: continue
+        t = B.keyfix.get(r['sec'], r['key'], r['v'], ja.get(r['v']) or ja.get(r['v'].strip()))
+        if not t: continue
+        f = out.setdefault(r['file'].lower(), _Secs())
+        f.name = r['file']
+        kv = f.setdefault(r['sec'], [])
+        if r['key'] not in [k for k, _ in kv]: kv.append((r['key'], t))
+    return out
+
+# compared by scripts as stored (GetResourceByResourceTypeIdentifier("Ore")), never localized
+MISSING_SKIP = {'mResourceTypeIdentifier'}
 
 if __name__ == '__main__':
     {'chunks': chunks, 'build': build}[sys.argv[-1]]()
