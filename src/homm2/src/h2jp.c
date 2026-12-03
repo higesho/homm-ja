@@ -484,12 +484,33 @@ static uint32_t __cdecl cb_entry(void)
             {0x7ec4d, 5, 5, {0x80, 0x44, 0x24, 0x04, 0xe0}}, {0x80d2a, 5, 5, {0x80, 0x44, 0x24, 0x04, 0xe0}},
             {0x24c6b, 7, 2, {0x80, 0x2d}}, {0x251b6, 7, 2, {0x80, 0x2d}}, {0x255a5, 7, 2, {0x80, 0x2d}},
             {0x54fb5, 7, 2, {0x80, 0x2d}}, {0x3be35, 5, 5, {0x80, 0x6c, 0x24, 0x54, 0x20}},
+            /* 文の途中に入れる資源の名前は、逆に 1 バイト目へ +20h して「小文字」にされる
+               （資源を拾ったときの文と、レプラコーンがアーティファクトを売る文 2 つ）。これも止める */
+            {0x47875, 7, 7, {0x80, 0x85, 0x72, 0x02, 0x00, 0x00, 0x20}},
+            {0x49062, 7, 7, {0x80, 0x85, 0x72, 0x02, 0x00, 0x00, 0x20}},
+            {0x4919b, 7, 7, {0x80, 0x85, 0x72, 0x02, 0x00, 0x00, 0x20}},
         };
         static const uint8_t nops[7] = {0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
         int i;
         for (i = 0; i < (int)(sizeof caps / sizeof caps[0]); i++)
             patch_code(caps[i].off, caps[i].b, caps[i].cmp, nops, caps[i].n);
     }
+#ifdef H2JP_TEST
+    {   /* 試験版: アーティファクトを拾う条件（H2JP_ARTCOND、6 = 2500 ゴールドと資源 3、7 = 3000 と 5）と
+           資源の種類（H2JP_ARTRES、0 = 木材 … 5 = 宝石）を決め打ちにできる */
+        char v[8];
+        if (GetEnvironmentVariableA("H2JP_ARTCOND", v, 8)) {
+            static const uint8_t o1[] = {0x81, 0xe2, 0xff, 0xff, 0x00, 0x00};
+            static const uint8_t o2[] = {0x24, 0xf0, 0x25, 0xff, 0xff, 0x00, 0x00, 0xc1, 0xf8, 0x04};
+            uint8_t r1[6] = {0xba, 0, 0, 0, 0, 0x90};
+            uint8_t r2[10] = {0xb8, 3, 0, 0, 0, 0x90, 0x90, 0x90, 0x90, 0x90};
+            r1[1] = (uint8_t)atoi(v);
+            if (GetEnvironmentVariableA("H2JP_ARTRES", v, 8)) r2[1] = (uint8_t)atoi(v);
+            patch_code(0x4928a, o1, 6, r1, 6);
+            patch_code(0x48b35, o2, 10, r2, 10);
+        }
+    }
+#endif
     apply_strings();
     REG32(9) |= 0x200;      /* sti */
     R_ESP &= ~3u;
