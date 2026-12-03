@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <intrin.h>
+#include <stddef.h>
 
 int g_hota;
 static HMODULE g_self;
@@ -109,12 +110,16 @@ void *api_hook(const char *dll, const char *fn, void *nf)
 }
 
 /* ---- file redirect (translated TXT files) ---- */
+static int path_w(const char *p, WCHAR *w, int wn, int always);
+static DWORD attr_euc(LPCSTR p);
 static HANDLE (WINAPI *o_CreateFileA)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 static HANDLE WINAPI h_CreateFileA(LPCSTR p, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD f, HANDLE t)
 {
     const char *r = p ? txt_redirect(p) : 0;
+    WCHAR w[MAX_PATH * 2];
     if (!r && p && g_hota) r = dat_redirect(p, _ReturnAddress());
     if (g_test > 1) logf_("open %s%s%s", p ? p : "(null)", r ? " -> " : "", r ? r : "");
+    if (!r && path_w(p, w, MAX_PATH * 2, 0)) return CreateFileW(w, a, s, sa, c, f, t);     /* 日本語の名前のセーブ */
     return o_CreateFileA(r ? r : p, a, s, sa, c, f, t);
 }
 static HANDLE (WINAPI *o_CreateFileW)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
@@ -133,7 +138,219 @@ static DWORD (WINAPI *o_GetFileAttributesA)(LPCSTR);
 static DWORD WINAPI h_GetFileAttributesA(LPCSTR p)
 {
     const char *r = p ? txt_redirect(p) : 0;
+    if (!r && !A->hota) { DWORD e = attr_euc(p); if (e != INVALID_FILE_ATTRIBUTES - 1) return e; }   /* HotA 側は kernel32 で */
     return o_GetFileAttributesA(r ? r : p);
+}
+
+/* ---- ファイル名の日本語（EUC-JP） ----
+   ゲームの文字は EUC-JP なので、セーブの名前の既定値（シナリオ名）やそれで作るフォルダの名前も EUC-JP になる。
+   A 版の API に渡すと Windows はそれを ANSI（日本語の Windows では Shift_JIS）として読み、名前が化ける。
+   そこで、パスのうち EUC-JP として正しい部分だけを UTF-16 に直して W 版の API を呼び、
+   フォルダの一覧で返る名前は EUC-JP で表せればそれに直して返す（表せなければ ANSI のまま）。
+   Shift_JIS のかなや漢字は 2 バイト目が 0x40〜0xA0 になるものがほとんどで、EUC-JP としては通らない。 */
+#define CP_EUCJP 20932
+
+static int euc_part(const char *s, int n)
+{
+    int i, hi = 0;
+    for (i = 0; i < n; i++) {
+        uint8_t c = (uint8_t)s[i];
+        if (c < 0x80) continue;
+        if (i + 1 >= n) return 0;
+        if (c == 0x8E) { uint8_t d = (uint8_t)s[i + 1]; if (d < 0xA1 || d > 0xDF) return 0; }
+        else if (c >= 0xA1 && c <= 0xFE) { uint8_t d = (uint8_t)s[i + 1]; if (d < 0xA1 || d > 0xFE) return 0; }
+        else return 0;
+        i++; hi = 1;
+    }
+    return hi;
+}
+
+/* p に EUC-JP の部分があれば UTF-16 にして 1 を返す（なければ 0、A 版をそのまま使う） */
+static int path_w(const char *p, WCHAR *w, int wn, int always)
+{
+    int any = 0, o = 0;
+    const char *s = p;
+    if (!p) return 0;
+    while (*s) {
+        const char *e = s;
+        int n;
+        while (*e && *e != '\\' && *e != '/') e++;
+        if (e > s) {
+            int eu = euc_part(s, (int)(e - s));
+            n = MultiByteToWideChar(eu ? CP_EUCJP : CP_ACP, 0, s, (int)(e - s), w + o, wn - o - 2);
+            if (n <= 0) return 0;
+            if (eu) {
+                /* 前の版が ANSI のまま作ったフォルダやファイル（名前が化けたもの）があり、
+                   正しい名前のものがなければ、そちらを使う */
+                WCHAR c = w[o + n];
+                w[o + n] = 0;
+                if (GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES) {
+                    int m = MultiByteToWideChar(CP_ACP, 0, s, (int)(e - s), w + o, wn - o - 2);
+                    if (m > 0) {
+                        w[o + m] = 0;
+                        if (GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES) { n = m; eu = 0; }
+                    }
+                    if (eu) MultiByteToWideChar(CP_EUCJP, 0, s, (int)(e - s), w + o, wn - o - 2);
+                }
+                else w[o + n] = c;
+            }
+            any |= eu;
+            o += n;
+        }
+        if (*e) { w[o++] = *e; e++; }
+        s = e;
+    }
+    w[o] = 0;
+    return any || always;
+}
+
+/* 一覧で返る名前：日本語を含み EUC-JP で表せれば EUC-JP、そうでなければ ANSI */
+static void name_a(const WCHAR *w, char *a, int an)
+{
+    const WCHAR *q;
+    BOOL bad = FALSE;
+    for (q = w; *q && *q < 0x80; q++) ;
+    if (*q) {
+        int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w, -1, a, an, 0, &bad);
+        /* 前の版が EUC-JP のバイトを ANSI のまま渡して作った名前は、ANSI に戻すと元の EUC-JP になる */
+        if (n > 1 && !bad && euc_part(a, n - 1)) {
+            WCHAR back[MAX_PATH];
+            if (MultiByteToWideChar(CP_ACP, 0, a, -1, back, MAX_PATH) > 0 && !wcscmp(back, w)) return;
+        }
+        bad = FALSE;
+        n = WideCharToMultiByte(CP_EUCJP, 0, w, -1, a, an, 0, 0);
+        if (n > 0) {
+            WCHAR back[MAX_PATH];
+            /* 20932 は既定文字の報告に対応しないので、戻して比べる */
+            if (MultiByteToWideChar(CP_EUCJP, 0, a, -1, back, MAX_PATH) > 0 && !wcscmp(back, w)) return;
+        }
+    }
+    WideCharToMultiByte(CP_ACP, 0, w, -1, a, an, 0, &bad);
+}
+
+static void fd_a(const WIN32_FIND_DATAW *w, WIN32_FIND_DATAA *a)
+{
+    memcpy(a, w, offsetof(WIN32_FIND_DATAA, cFileName));
+    name_a(w->cFileName, a->cFileName, MAX_PATH);
+    name_a(w->cAlternateFileName, a->cAlternateFileName, 14);
+}
+
+#define WBUF WCHAR w[MAX_PATH * 2]
+static HANDLE (WINAPI *o_FindFirstFileA)(LPCSTR, LPWIN32_FIND_DATAA);
+static HANDLE WINAPI h_FindFirstFileA(LPCSTR p, LPWIN32_FIND_DATAA d)
+{
+    WBUF; WIN32_FIND_DATAW dw; HANDLE h;
+    if (!path_w(p, w, MAX_PATH * 2, 1)) return o_FindFirstFileA(p, d);
+    h = FindFirstFileW(w, &dw);
+    if (h != INVALID_HANDLE_VALUE) fd_a(&dw, d);
+#ifdef H3JP_TEST
+    if (g_test > 1) logf_("findfirst %s -> %s", p, h != INVALID_HANDLE_VALUE ? d->cFileName : "(none)");
+#endif
+    return h;
+}
+static HANDLE (WINAPI *o_FindFirstFileExA)(LPCSTR, FINDEX_INFO_LEVELS, LPVOID, FINDEX_SEARCH_OPS, LPVOID, DWORD);
+static HANDLE WINAPI h_FindFirstFileExA(LPCSTR p, FINDEX_INFO_LEVELS lv, LPVOID d, FINDEX_SEARCH_OPS op, LPVOID f, DWORD fl)
+{
+    WBUF; WIN32_FIND_DATAW dw; HANDLE h;
+    if (!path_w(p, w, MAX_PATH * 2, 1)) return o_FindFirstFileExA(p, lv, d, op, f, fl);
+    h = FindFirstFileExW(w, lv, &dw, op, f, fl);
+    if (h != INVALID_HANDLE_VALUE) fd_a(&dw, (WIN32_FIND_DATAA *)d);
+#ifdef H3JP_TEST
+    if (g_test > 1) logf_("findfirstex %s -> %s", p, h != INVALID_HANDLE_VALUE ? ((WIN32_FIND_DATAA *)d)->cFileName : "(none)");
+#endif
+    return h;
+}
+static BOOL (WINAPI *o_FindNextFileA)(HANDLE, LPWIN32_FIND_DATAA);
+static BOOL WINAPI h_FindNextFileA(HANDLE h, LPWIN32_FIND_DATAA d)
+{
+    WIN32_FIND_DATAW dw;
+    BOOL r = FindNextFileW(h, &dw);       /* 上の 2 つで開いたハンドル（中身は W 版と同じもの） */
+    if (r) fd_a(&dw, d);
+#ifdef H3JP_TEST
+    if (g_test > 1 && r) logf_("findnext %s", d->cFileName);
+#endif
+    return r;
+}
+static BOOL (WINAPI *o_CreateDirectoryA)(LPCSTR, LPSECURITY_ATTRIBUTES);
+static BOOL WINAPI h_CreateDirectoryA(LPCSTR p, LPSECURITY_ATTRIBUTES sa)
+{
+    WBUF;
+#ifdef H3JP_TEST
+    if (g_test > 1) logf_("mkdir %s", p ? p : "(null)");
+#endif
+    return path_w(p, w, MAX_PATH * 2, 0) ? CreateDirectoryW(w, sa) : o_CreateDirectoryA(p, sa);
+}
+static BOOL (WINAPI *o_RemoveDirectoryA)(LPCSTR);
+static BOOL WINAPI h_RemoveDirectoryA(LPCSTR p)
+{
+    WBUF;
+    return path_w(p, w, MAX_PATH * 2, 0) ? RemoveDirectoryW(w) : o_RemoveDirectoryA(p);
+}
+static BOOL (WINAPI *o_DeleteFileA)(LPCSTR);
+static BOOL WINAPI h_DeleteFileA(LPCSTR p)
+{
+    WBUF;
+#ifdef H3JP_TEST
+    if (g_test > 1) logf_("delete %s", p ? p : "(null)");
+#endif
+    return path_w(p, w, MAX_PATH * 2, 0) ? DeleteFileW(w) : o_DeleteFileA(p);
+}
+static BOOL (WINAPI *o_MoveFileExA)(LPCSTR, LPCSTR, DWORD);
+static BOOL WINAPI h_MoveFileExA(LPCSTR a, LPCSTR b, DWORD f)
+{
+    WBUF; WCHAR w2[MAX_PATH * 2];
+    int x = path_w(a, w, MAX_PATH * 2, 0), y = b ? path_w(b, w2, MAX_PATH * 2, 0) : 0;
+#ifdef H3JP_TEST
+    if (g_test > 1) logf_("move %s -> %s", a ? a : "(null)", b ? b : "(null)");
+#endif
+    if (!x && !y) return o_MoveFileExA(a, b, f);
+    path_w(a, w, MAX_PATH * 2, 1); if (b) path_w(b, w2, MAX_PATH * 2, 1);
+    return MoveFileExW(w, b ? w2 : 0, f);
+}
+static BOOL (WINAPI *o_CopyFileA)(LPCSTR, LPCSTR, BOOL);
+static BOOL WINAPI h_CopyFileA(LPCSTR a, LPCSTR b, BOOL f)
+{
+    WBUF; WCHAR w2[MAX_PATH * 2];
+    if (!path_w(a, w, MAX_PATH * 2, 0) && !path_w(b, w2, MAX_PATH * 2, 0)) return o_CopyFileA(a, b, f);
+    path_w(a, w, MAX_PATH * 2, 1); path_w(b, w2, MAX_PATH * 2, 1);
+    return CopyFileW(w, w2, f);
+}
+static BOOL (WINAPI *o_GetFileAttributesExA)(LPCSTR, GET_FILEEX_INFO_LEVELS, LPVOID);
+static BOOL WINAPI h_GetFileAttributesExA(LPCSTR p, GET_FILEEX_INFO_LEVELS lv, LPVOID d)
+{
+    WBUF;
+    return path_w(p, w, MAX_PATH * 2, 0) ? GetFileAttributesExW(w, lv, d) : o_GetFileAttributesExA(p, lv, d);
+}
+static BOOL (WINAPI *o_SetCurrentDirectoryA)(LPCSTR);
+static BOOL WINAPI h_SetCurrentDirectoryA(LPCSTR p)   /* HD Mod のセーブ・ロード画面がフォルダに入るとき */
+{
+    WBUF;
+#ifdef H3JP_TEST
+    if (g_test > 1) logf_("chdir %s", p ? p : "(null)");
+#endif
+    return path_w(p, w, MAX_PATH * 2, 0) ? SetCurrentDirectoryW(w) : o_SetCurrentDirectoryA(p);
+}
+static DWORD attr_euc(LPCSTR p)      /* GetFileAttributesA の EUC-JP 版（h_GetFileAttributesA と kernel32 側の両方から） */
+{
+    WBUF;
+    return path_w(p, w, MAX_PATH * 2, 0) ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES - 1;
+}
+static DWORD (WINAPI *o_GetFileAttributesA2)(LPCSTR);
+static DWORD WINAPI h_GetFileAttributesA2(LPCSTR p)
+{
+    DWORD r = attr_euc(p);
+    return r != INVALID_FILE_ATTRIBUTES - 1 ? r : o_GetFileAttributesA2(p);
+}
+
+static void fname_init(void)
+{
+#define HK(fn) o_##fn = A->hota ? api_hook("kernel32.dll", #fn, h_##fn) : iat_hook("kernel32.dll", #fn, h_##fn)
+    HK(FindFirstFileA); HK(FindNextFileA); HK(CreateDirectoryA); HK(DeleteFileA);
+    if (A->hota) {     /* HotA.dll・HD Mod が使うもの（exe は使わない） */
+        HK(FindFirstFileExA); HK(RemoveDirectoryA); HK(MoveFileExA); HK(CopyFileA); HK(GetFileAttributesExA); HK(SetCurrentDirectoryA);
+        o_GetFileAttributesA2 = api_hook("kernel32.dll", "GetFileAttributesA", h_GetFileAttributesA2);
+    }
+#undef HK
 }
 
 /* ---- map / campaign strings: 0x4c6010 ReadString(stream ecx, H3String* edx) ---- */
@@ -257,6 +474,7 @@ static void init(void)
     txt_hook_init();
     if (!A->hota) subs_init();     /* 字幕は Complete の exe だけ（HD Mod の下で掛けるとロゴの動画が止まる） */
     o_GetFileAttributesA = iat_hook("kernel32.dll", "GetFileAttributesA", h_GetFileAttributesA);
+    fname_init();
 #ifdef H3JP_TEST
     if (g_test) { test_init(); AddVectoredExceptionHandler(1, veh); }
 #endif
