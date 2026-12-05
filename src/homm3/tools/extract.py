@@ -8,7 +8,7 @@ EXT=os.path.join(ROOT,'ext'); GAME=os.path.dirname(ROOT)
 SKIPF={'objects','objtmplt','rand_trn','rmg','cranim','walls','editor','editrcmd','cmpeditr','cmpedcmd',
        'serial','building','ballist','movement','heroes','cmpmovie','cmpmusic','credits'}
 # file -> (columns or None for all, header rows to skip)
-RULES={'artraits':({0,21},2),'campdiag':({1},0),'camphigh':({1,2},0),'crbanks':({0},2),
+RULES={'artraits':({0,22},2),'campdiag':({1},0),'camphigh':({1,2},0),'crbanks':({0},2),
        'crtraits':({0,1,23},2),'hctraits':({0},2),'help':({1},1),'hotraits':({0},2),'regions':({0},0),
        'seerhut':({1,2,3,4,5,6},1),'sptraits':({0,1,29,30,31,32},2),'sstraits':({0,1,2,3},1),
        'herospec':({0,1,2},0),'genrltxt':({0},1)}

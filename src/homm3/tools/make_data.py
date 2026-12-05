@@ -7,7 +7,7 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def load_ja(name):
     p=os.path.join(ROOT,'text','ja',name)
     return json.load(open(p,encoding='utf-8')) if os.path.exists(p) else {}
-REPL={'～':'〜','‐':'－','—':'―','−':'－','〜':'〜','･':'・','｡':'。','\u00a0':' ','“':'「','”':'」','‘':'\'','’':'\'','…':'…','！':'！','•':'・','剝':'剥','–':'－','é':'e','è':'e'}
+REPL={'～':'〜','—':'―','〜':'〜','･':'・','｡':'。','\u00a0':' ','“':'「','”':'」','‘':'\'','’':'\'','…':'…','！':'！','•':'・','剝':'剥','–':'−','é':'e','è':'e'}
 def euc(s):
     s=''.join(REPL.get(c,c) for c in s)
     out=bytearray()
