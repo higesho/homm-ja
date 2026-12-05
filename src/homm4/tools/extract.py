@@ -63,6 +63,11 @@ def main():
                 if not is_text(s): continue
                 mapall.add(s)
                 if s not in items and s not in mapitems: mapitems[s] = 'map:' + tag
+        # campaign header before the gzip members (campaign name and description, shown on the Campaign tab):
+        # map text for read_string; translations for these are in text/fixes.json (homm-ja #6)
+        q = b.find(b'\x1f\x8b\x08')
+        for p, s in maps.scan(b[:q if q >= 0 else len(b)]):
+            if 'H4CAMPAIGN'.find(s) < 0 and is_text(s): mapall.add(s)
     out = []
     for en, src in items.items(): out.append({'id': 'u%05d' % len(out), 'en': en, 'src': src})
     for en, src in mapitems.items(): out.append({'id': 'm%05d' % len(out), 'en': en, 'src': src})
