@@ -17,7 +17,8 @@ def problems(en, ja):
 
 def keep_english(en):
     # technical strings the agents must not change
-    return bool(re.fullmatch(r'[\w.*\\:%/ -]*\.[\w*]{1,3}', en) or re.fullmatch(r'[A-Z0-9 _]+', en) or 'AT ' in en[:3])
+    # 空白の入った名前（マップの題 "Ghost Planet 1.1" など）はファイル名ではない
+    return bool((re.fullmatch(r'[\w.*\\:%/ -]*\.[\w*]{1,3}', en) and ' ' not in en) or re.fullmatch(r'[A-Z0-9 _]+', en) or 'AT ' in en[:3])
 
 def main():
     out = {}; bad = []; missing = []
