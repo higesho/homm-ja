@@ -41,7 +41,8 @@ const char *tr_lookup(const char *s, uint32_t len, uint32_t *outlen);
 void txt_redirect_init(void);
 void txt_hook_init(void);
 const char *txt_redirect(const char *path);
-const char *dat_redirect(const char *path, void *caller);     /* returns replacement path or NULL */
+const char *dat_redirect(const char *path, void *caller);
+const char *hd_redirect(const char *path);     /* HD Mod の #en.ini → 訳を入れた写し */     /* returns replacement path or NULL */
 
 /* font.c */
 void font_init(void);

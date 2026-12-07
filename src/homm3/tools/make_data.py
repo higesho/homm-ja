@@ -67,3 +67,7 @@ if __name__=='__main__':
     b,n=build_txt_hota(load_ja('hota_txt.json')); open(os.path.join(ROOT,'build','txt_hota.bin'),'wb').write(b); print('hota txt files',n)
     b,n=build_txt(tj); open(os.path.join(ROOT,'build','txt.bin'),'wb').write(b); print('txt files',n,len(tj))
     b,n=build_tr(mj,units); open(os.path.join(ROOT,'build','tr.bin'),'wb').write(b); print('map strings',n)
+    # HD Mod の言語ファイル（#en.ini）の訳: キー\0 訳（EUC-JP）\0 の並び
+    hd=json.load(open(os.path.join(ROOT,'text','hd_lang.json'),encoding='utf-8')); hd.pop('_',None)
+    b=b''.join(k.encode('ascii')+b'\0'+euc(v.replace('\r\n','\n').replace('\n','\r\n'))+b'\0' for k,v in hd.items())
+    open(os.path.join(ROOT,'build','hd.bin'),'wb').write(b'H3HD'+struct.pack('<I',len(hd))+b); print('HD Mod strings',len(hd))

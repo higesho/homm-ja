@@ -118,6 +118,7 @@ static HANDLE WINAPI h_CreateFileA(LPCSTR p, DWORD a, DWORD s, LPSECURITY_ATTRIB
     const char *r = p ? txt_redirect(p) : 0;
     WCHAR w[MAX_PATH * 2];
     if (!r && p && g_hota) r = dat_redirect(p, _ReturnAddress());
+    if (!r && p && A->hota) r = hd_redirect(p);
     if (g_test > 1) logf_("open %s%s%s", p ? p : "(null)", r ? " -> " : "", r ? r : "");
     if (!r && path_w(p, w, MAX_PATH * 2, 0)) return CreateFileW(w, a, s, sa, c, f, t);     /* 日本語の名前のセーブ */
     return o_CreateFileA(r ? r : p, a, s, sa, c, f, t);
@@ -126,10 +127,11 @@ static HANDLE (WINAPI *o_CreateFileW)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUT
 static HANDLE WINAPI h_CreateFileW(LPCWSTR p, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD f, HANDLE t)
 {
     if (g_test > 1 && p) logf_("openW %ls", p);
-    if (p && g_hota) {
+    if (p) {
         char pa[MAX_PATH * 2]; const char *r;
         WideCharToMultiByte(CP_ACP, 0, p, -1, pa, sizeof pa, 0, 0);
-        r = dat_redirect(pa, _ReturnAddress());
+        r = g_hota ? dat_redirect(pa, _ReturnAddress()) : 0;
+        if (!r) r = hd_redirect(pa);
         if (r) { WCHAR w[MAX_PATH]; MultiByteToWideChar(CP_ACP, 0, r, -1, w, MAX_PATH); return o_CreateFileW(w, a, s, sa, c, f, t); }
     }
     return o_CreateFileW(p, a, s, sa, c, f, t);
@@ -470,7 +472,7 @@ static void init(void)
     txt_redirect_init();
     o_CreateFileA = A->hota ? api_hook("kernel32.dll", "CreateFileA", h_CreateFileA)
                             : iat_hook("kernel32.dll", "CreateFileA", h_CreateFileA);
-    if (g_hota) o_CreateFileW = api_hook("kernel32.dll", "CreateFileW", h_CreateFileW);
+    if (A->hota) o_CreateFileW = api_hook("kernel32.dll", "CreateFileW", h_CreateFileW);     /* HotA.dat と HD Mod の #en.ini */
     txt_hook_init();
     if (!A->hota) subs_init();     /* 字幕は Complete の exe だけ（HD Mod の下で掛けるとロゴの動画が止まる） */
     o_GetFileAttributesA = iat_hook("kernel32.dll", "GetFileAttributesA", h_GetFileAttributesA);

@@ -302,3 +302,72 @@ const char *dat_redirect(const char *path, void *caller)
     if (!g_datdone) dat_build(path);
     return g_datpath[0] ? g_datpath : 0;
 }
+
+/* ---- HD Mod の言語ファイル（_HD3_Data\Lang\#en.ini）: 訳のあるキーの値を EUC-JP に置き換えた写しを渡す ----
+   HD Mod はこのファイルの文字をそのままゲームの字の関数に渡す（CodePage の指定では変換しない）。
+   ランチャーは別のプロセスなので英語のまま。訳は資源 7（キー\0 訳\0 の並び） */
+static char g_hdpath[MAX_PATH];
+static int g_hddone;
+static const char *hd_find(const char *k, int kn)
+{
+    DWORD sz; const char *r = res_get(7, &sz), *p, *e; uint32_t n, i;
+    if (!r || memcmp(r, "H3HD", 4)) return 0;
+    n = *(const uint32_t *)(r + 4); p = r + 8; e = r + sz;
+    for (i = 0; i < n && p < e; i++) {
+        const char *v = p + strlen(p) + 1;
+        if ((int)strlen(p) == kn && !memcmp(p, k, kn)) return v;
+        p = v + strlen(v) + 1;
+    }
+    return 0;
+}
+static void hd_build(const char *src)
+{
+    HANDLE h; DWORD sz, rd, w; char *d, *o; uint32_t i = 0, op = 0, nrep = 0;
+    char dir[MAX_PATH];
+    g_hddone = 1;
+    h = CreateFileA(src, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    if (h == INVALID_HANDLE_VALUE) return;
+    sz = GetFileSize(h, 0);
+    d = HeapAlloc(GetProcessHeap(), 0, sz + 16); o = HeapAlloc(GetProcessHeap(), 0, sz * 2 + 65536);
+    if (!d || !o || !ReadFile(h, d, sz, &rd, 0) || rd != sz) { CloseHandle(h); return; }
+    CloseHandle(h);
+    while (i < sz) {
+        /* <キー> = "値" */
+        if (d[i] == '<' && (i == 0 || d[i - 1] == '\n' || d[i - 1] == (char)0xBF)) {
+            uint32_t k0 = i + 1, k1 = k0, q;
+            while (k1 < sz && d[k1] != '>' && d[k1] != '\n') k1++;
+            q = k1 + 1;
+            while (q < sz && (d[q] == ' ' || d[q] == '\t' || d[q] == '=')) q++;
+            if (k1 < sz && d[k1] == '>' && q < sz && d[q] == '"') {
+                uint32_t e = q + 1; const char *v;
+                while (e < sz && d[e] != '"') e++;
+                v = e < sz ? hd_find(d + k0, (int)(k1 - k0)) : 0;
+                if (v) {
+                    uint32_t vn = (uint32_t)strlen(v);
+                    memcpy(o + op, d + i, q + 1 - i); op += q + 1 - i;
+                    memcpy(o + op, v, vn); op += vn;
+                    o[op++] = '"';
+                    i = e + 1; nrep++;
+                    continue;
+                }
+            }
+        }
+        o[op++] = d[i++];
+    }
+    if (!GetEnvironmentVariableA("LOCALAPPDATA", dir, MAX_PATH)) GetTempPathA(MAX_PATH, dir);
+    strcat(dir, "\\H3JP"); CreateDirectoryA(dir, 0);
+    sprintf(g_hdpath, "%s\\hd_en.ini", dir);
+    h = CreateFileA(g_hdpath, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+    if (h == INVALID_HANDLE_VALUE) { g_hdpath[0] = 0; return; }
+    WriteFile(h, o, op, &w, 0); CloseHandle(h);
+    HeapFree(GetProcessHeap(), 0, d); HeapFree(GetProcessHeap(), 0, o);
+    logf_("HD Mod #en.ini: %u strings translated", nrep);
+}
+const char *hd_redirect(const char *path)
+{
+    size_t n = strlen(path);
+    if (n < 13 || _stricmp(path + n - 7, "#en.ini") || _strnicmp(path + n - 12, "Lang", 4)
+        || (path[n - 8] != 92 && path[n - 8] != '/') || (path[n - 13] != 92 && path[n - 13] != '/')) return 0;
+    if (!g_hddone) hd_build(path);
+    return g_hdpath[0] ? g_hdpath : 0;
+}
