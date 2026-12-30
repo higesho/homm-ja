@@ -35,11 +35,17 @@ def all_texts():
 
 NAME_RE = re.compile(r'(^|/)(name|[^/]*_name|caption|header)\.txt$', re.I)
 
+# names of games / saves made from these: left in English
+KEEP_FORMATS = ('game_name_format.txt', 'dialog_scene_name_format.txt', 'replay_shortname_format.txt', 'ffa_format.txt')
+
 def kind(path, s):
     p = path.lower()
-    if 'ui/consts/mltags/' in p or re.search(r'(cam-set-name|name-camera)[^/]*\.txt$', p) or 'format' in p.rsplit('/', 1)[-1]: return 'keep'
+    if 'ui/consts/mltags/' in p or re.search(r'(cam-set-name|name-camera)[^/]*\.txt$', p): return 'keep'
     if 'ui/consts/inputkeys/' in p: return 'nbsp'
     bare = re.sub(r'<[^>]*>', '', s)
+    # *format*.txt: layout tags only -> keep; with words in it, it is shown on screen ("Information.txt" is no format)
+    base = p.rsplit('/', 1)[-1]
+    if 'format' in base.replace('information', '') and (base in KEEP_FORMATS or not re.search(r'[A-Za-z]{2}', bare)): return 'keep'
     if p.startswith(('maps/test/', 'test/')): return 'skip'
     # used as folder / file names or URLs by the program: must stay exactly as shipped
     if p in ('ui/apptitle.txt', 'ui/product_name.txt', 'ui/ubicom-account-site.txt', 'ui/consts/profiles/defaultplayername.txt',

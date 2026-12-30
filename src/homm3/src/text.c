@@ -178,7 +178,8 @@ static int dat_key(const uint8_t *s, uint32_t n)   /* identifiers and comments (
     }
     {   int sp = 0; uint32_t k;
         for (k = 0; k < n; k++) if (s[k] == ' ') sp = 1;
-        if (!sp) for (k = 1; k < n; k++) if ((s[k] >= 'A' && s[k] <= 'Z') || (s[k] >= '0' && s[k] <= '9') || s[k] == '_') return 1;
+        /* ハイフンの後の大文字は名前（Olgoi-Khorkhoi）なので、識別子とみなさない */
+        if (!sp) for (k = 1; k < n; k++) if ((s[k] >= 'A' && s[k] <= 'Z' && s[k - 1] != '-') || (s[k] >= '0' && s[k] <= '9') || s[k] == '_') return 1;
     }
     return 0;
 }

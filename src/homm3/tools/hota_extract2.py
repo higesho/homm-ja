@@ -53,7 +53,7 @@ def dat_text(s):
     if re.fullmatch(r'[a-z0-9_]{1,10}|[A-Z0-9_]{1,10}', s): return False
     if s.startswith('#'): return False
     if '	' in s or not re.search(r'[A-Z]', s): return False       # embedded tables / lowercase key lists
-    if ' ' not in s and re.search(r'.[A-Z0-9_]', s): return False   # identifiers: CoveTown, Rune1, rmg_x
+    if ' ' not in s and re.search(r'[^-][A-Z]|.[0-9_]', s): return False   # identifiers: CoveTown, Rune1, rmg_x (ハイフンの後の大文字は名前: Olgoi-Khorkhoi)
     return len(s) >= 3
 if __name__ == '__main__':
     old = {u['id'] for u in json.load(open(T('src', 'map_units.json'), encoding='utf-8'))}
