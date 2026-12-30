@@ -79,7 +79,7 @@ if __name__=='__main__':
     os.makedirs(os.path.join(ROOT,'build'),exist_ok=True)
     open(os.path.join(ROOT,'build','glyphs.bin'),'wb').write(pack(sets))
     # preview
-    txt='英雄の城塞「グリフィン」、ゴールド。'
+    txt='英雄の城塞「グリフォン」、ゴールド。'
     im=Image.new('L',(30*24,5*26),0)
     for si,(w,h,adv,gl) in enumerate(sets):
         for i,ch in enumerate(txt):
