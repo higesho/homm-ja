@@ -13,6 +13,9 @@ GAMES = {
     'h5':   (extract.BASE, ['data/texts.pak', 'data/p3-texts.pak', 'datals/p5-texts.pak', 'datals/p6-texts.pak', 'dataa1/texts.pak',
                             'dataa1/p3-texts.pak', 'dataa1/a1-texts.pak', 'dataa1/a1p1-texts.pak'], 'data/H5JP_H5.pak', (2026, 1, 1, 0, 0, 0)),
 }
+# lines whose English is shared by several speakers: text/bypath.json (path -> ja) wins over ja.json
+BYPATH_FILE = os.path.join(ROOT, 'text', 'bypath.json')
+BYPATH = {k.lower(): v for k, v in json.load(open(BYPATH_FILE, encoding='utf-8')).items()} if os.path.exists(BYPATH_FILE) else {}
 NOSTART = set('、。，．・：；？！ー）」』】〕］｝〉》ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ…々〜～!?)]},.:;%')
 NOEND = set('（「『【〔［｛〈《([{')
 
@@ -61,7 +64,7 @@ def build(key, ja, items_by_en):
         it = items_by_en.get(s)
         kd = extract.kind(path, s)
         if kd in ('keep', 'skip'): n['keep'] += 1; continue
-        t = ja.get(s)
+        t = BYPATH.get(k) or ja.get(s)
         if t and kd in ('text', 'name'): out = jp_text(t); n['ja'] += 1
         else:
             if ' ' not in s: n['keep'] += 1; continue

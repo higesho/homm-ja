@@ -1,15 +1,16 @@
 # Japanese fonts for HoMM5: for every UI font (UI/Fonts/*.(Font).xdb) build
 #   bin/fonts/<uid>                 glyph table (Nival binary, same layout as the original)
 #   UI/Fonts/<name>.(Texture).xdb   texture description with the new atlas size
-#   UI/Fonts/<name>.(Texture).dds   A8R8G8B8 atlas (premultiplied white), every glyph drawn from Noto (OFL)
-# Latin letters are drawn from the same Noto fonts, so no original game data is reused.
+#   UI/Fonts/<name>.(Texture).dds   A8R8G8B8 atlas (premultiplied white), every glyph drawn from free fonts (OFL)
+# Latin letters are drawn from the same fonts, so no original game data is reused.
 #   python tools/make_fonts.py <texts.pak> <charset.txt> <outdir>
 import os, sys, re, struct, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nbin, h5font
 from PIL import Image, ImageDraw, ImageFont
 
-SERIF = r'C:\Windows\Fonts\NotoSerifJP-VF.ttf'
+# serif: Corporate Yawamin ver3 (LOGOTYPE.JP, kana on Source Han Serif, SIL OFL 1.1; homm-ja #7) - smaller kana fit the boxes
+SERIF = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'font', 'Corporate-Yawamin-ver3.otf')
 SANS = r'C:\Windows\Fonts\NotoSansJP-VF.ttf'
 PRIMES = [53, 97, 193, 389, 769, 1543, 3079, 6151, 12289, 24593, 49157]
 
@@ -115,6 +116,7 @@ def font_xdb(x):
     return '\n'.join(out)
 
 def is_wide(ch): return ch >= 0x2e80 or 0xff00 <= ch <= 0xffef
+def is_kanji(ch): return 0x3400 <= ch <= 0x9fff or 0xf900 <= ch <= 0xfaff or ch in (0x3005, 0x3006, 0x3007)
 
 def render_font(face, height, hdr, chars, weight):
     # the engine does not draw the top hdr[0x10] rows (internal leading) of a cell: keep every glyph below them
@@ -136,23 +138,34 @@ def render_font(face, height, hdr, chars, weight):
         try: adv = ft.getlength(c)
         except Exception: adv = 0
         w = max(1, int(round(adv)))
-        if is_wide(ch): w = em + 1 if em >= 14 else em
-        if ch == 0x20: w = max(1, int(round(em * 0.08)))   # ASCII space = narrow break point (inserted between Japanese characters)
+        ox = None
+        if is_wide(ch):
+            if is_kanji(ch) or ch == 0x3000 or not c.strip():
+                w = em
+            else:   # kana and punctuation: proportional (ink width + a small gap), like the 'palt' feature
+                try: b = ft.getbbox(c, anchor='ls')
+                except Exception: b = (0, 0, em, 0)
+                iw = b[2] - b[0]
+                w = max(iw + int(round(em * 0.08)), em // 3) if iw > 0 else em
+                ox = (w - iw) / 2.0 - b[0]
+        if ch == 0x20: w = 1   # ASCII space = narrow break point (inserted between Japanese characters)
         if ch == 0xa0: c = ' '; w = max(2, int(round(em * 0.3)))   # NBSP = the visible space
-        cells.append((ch, c, w))
+        cells.append((ch, c, w, ox))
     W = 1024 if H < 24 else 2048
     x = y = 0; pos = []
-    for ch, c, w in cells:
+    for ch, c, w, ox in cells:
         if x + w + 2 > W: x = 0; y += H + 2
         pos.append((x, y)); x += w + 2
     Ht = 64
     while Ht < y + H + 2: Ht *= 2
     im = Image.new('L', (W, Ht), 0)
     glyphs = []
-    for (ch, c, w), (px, py) in zip(cells, pos):
+    for (ch, c, w, ox), (px, py) in zip(cells, pos):
         if c.strip() and w > 0 and ch != 0x20:
             cell = Image.new('L', (w, H), 0); dr = ImageDraw.Draw(cell)
-            if is_wide(ch):
+            if is_wide(ch) and ox is not None:
+                dr.text((ox, jbase), c, font=ft, fill=255, anchor='ls')
+            elif is_wide(ch):
                 bw = ft.getlength(c); dr.text(((w - bw) / 2.0, jbase), c, font=ft, fill=255, anchor='ls')
             else:
                 dr.text((0, lbase), c, font=ft, fill=255, anchor='ls')
